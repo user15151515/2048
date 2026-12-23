@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEF1EC">
+<title>Duelo 2048</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🟧</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF1EC; --ink:#1F2A33; --muted:#66716B; --panel:#F8FAF6; --line:#D5DBD2;
+  --a:#2E62D9; --b:#D6336C;
+  --board:#BBADA0; --cell:rgba(238,228,218,.35);
+  --font:"Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#161C21; --ink:#E9EEE8; --muted:#97A29C; --panel:#1E262C; --line:#2C353C;
+    --a:#6D95F2; --b:#F06C99;
+  }
+}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none !important}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:var(--font);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+
+.app{max-width:460px;margin:0 auto;padding:16px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:clamp(30px,7vw,44px);font-weight:800;letter-spacing:-0.03em;line-height:1;margin:0}
+.yo{color:var(--muted);font-size:14px}
+.link{background:none;border:0;padding:0;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.aviso{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--muted);margin-bottom:14px}
+
+.juego{width:100%;max-width:460px;max-width:min(460px, calc(100vh - 150px));margin:0 auto}
+@supports (height:100svh){.juego{max-width:min(460px, calc(100svh - 150px))}}
+@media (max-height:420px){.juego{max-width:min(460px, calc(100vh - 110px), 100%)}}
+
+.partida{display:flex;align-items:flex-end;gap:18px;margin-bottom:12px}
+.partida .dato span{display:block;font-size:13px;color:var(--muted)}
+.partida .dato strong{display:block;font-size:28px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.iconos{margin-left:auto;display:flex;gap:8px}
+.ico{width:44px;height:44px;border:0;border-radius:12px;background:var(--panel);display:grid;place-items:center;padding:0}
+.ico svg{width:22px;height:22px}
+.btn{background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:10px 18px;font-weight:600;white-space:nowrap}
+.btn.sec{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+
+.tablero{--gap:12px;position:relative;width:100%;height:0;padding-bottom:100%;background:var(--board);border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}
+@media (max-width:400px){.tablero{--gap:8px}}
+.celdas{position:absolute;top:var(--gap);left:var(--gap);right:var(--gap);bottom:var(--gap);display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:var(--gap)}
+.celdas div{background:var(--cell);border-radius:6px}
+.fichas{position:absolute;top:var(--gap);left:var(--gap);right:var(--gap);bottom:var(--gap)}
+.ficha{position:absolute;top:0;left:0;width:calc((100% - 3 * var(--gap)) / 4);height:calc((100% - 3 * var(--gap)) / 4);transition:transform var(--dur,110ms) ease-in-out;z-index:1}
+.fichas.quieto .ficha{transition:none}
+.ficha-in{width:100%;height:100%;border-radius:6px;display:grid;place-items:center;font-weight:800;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;background:#EEE4DA;color:#776E65;font-size:calc(var(--celda, 80px) * .46);line-height:1}
+.ficha[data-d="3"] .ficha-in{font-size:calc(var(--celda, 80px) * .38)}
+.ficha[data-d="4"] .ficha-in{font-size:calc(var(--celda, 80px) * .30)}
+.ficha[data-d="5"] .ficha-in{font-size:calc(var(--celda, 80px) * .24)}
+.ficha.nueva .ficha-in{animation:aparecer 150ms var(--dur,110ms) both}
+.ficha.pop .ficha-in{animation:pop 170ms var(--dur,110ms)}
+@keyframes aparecer{from{transform:scale(.1);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.13)}100%{transform:scale(1)}}
+/* Colores del 2048 original (Gabriele Cirulli) */
+.ficha[data-v="4"] .ficha-in{background:#EDE0C8}
+.ficha[data-v="8"] .ficha-in{background:#F2B179;color:#F9F6F2}
+.ficha[data-v="16"] .ficha-in{background:#F59563;color:#F9F6F2}
+.ficha[data-v="32"] .ficha-in{background:#F67C5F;color:#F9F6F2}
+.ficha[data-v="64"] .ficha-in{background:#F65E3B;color:#F9F6F2}
+.ficha[data-v="128"] .ficha-in{background:#EDCF72;color:#F9F6F2}
+.ficha[data-v="256"] .ficha-in{background:#EDCC61;color:#F9F6F2}
+.ficha[data-v="512"] .ficha-in{background:#EDC850;color:#F9F6F2}
+.ficha[data-v="1024"] .ficha-in{background:#EDC53F;color:#F9F6F2}
+.ficha[data-v="2048"] .ficha-in{background:#EDC22E;color:#F9F6F2}
+/* A partir de aquí, colores propios */
+.ficha[data-v="4096"] .ficha-in{background:#3C3A32;color:#F9F6F2}
+.ficha[data-v="8192"] .ficha-in{background:#5B4A8C;color:#F9F6F2}
+.ficha[data-v="16384"] .ficha-in{background:#2E6AA6;color:#F9F6F2}
+.ficha[data-v="max"] .ficha-in{background:#1F2A33;color:#EDC22E}
+
+.btn:disabled{opacity:.6;cursor:default}
+
+/* Fin de partida */
+.modal{position:fixed;top:0;left:0;right:0;bottom:0;z-index:12;background:rgba(31,42,51,.4);display:grid;place-items:center;padding:20px;overflow-y:auto}
+.modal-in{width:100%;max-width:360px;background:var(--panel);border-radius:18px;padding:22px 20px 20px;box-shadow:0 20px 50px rgba(0,0,0,.25);animation:entra 180ms ease-out}
+.modal-titulo{font-size:30px;font-weight:800;letter-spacing:-0.03em;line-height:1.05;margin:0 0 4px}
+.modal-texto{margin:0 0 16px;color:var(--muted)}
+.rep-box{border-top:1px solid var(--line);padding-top:14px;margin-bottom:16px}
+.rep-fila{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.lbl{font-weight:600}
+textarea{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;resize:vertical;min-height:54px;margin-bottom:10px}
+textarea:focus-visible{outline:3px solid var(--a);outline-offset:1px}
+.modal .btn{width:100%;padding:12px 18px}
+.ayuda-rep{font-size:13px;color:var(--muted);margin:8px 0 0}
+.ok{color:#3E8E5A;font-weight:600;margin:0}
+.err{color:#C0392B;font-size:14px;margin:8px 0 0}
+
+.panel{position:fixed;top:0;left:0;right:0;bottom:0;-webkit-overflow-scrolling:touch;z-index:15;background:var(--bg);overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));animation:entra 180ms ease-out}
+@keyframes entra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.panel-in{max-width:560px;margin:0 auto}
+.panel-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.panel-top h2{font-size:28px;font-weight:800;letter-spacing:-0.02em;margin:0}
+.panel .yo{margin-top:22px}
+
+/* Duelo */
+.duelo{min-width:0}
+.cara{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.cara b{font-size:clamp(20px,4.5vw,26px);font-weight:800;letter-spacing:-0.02em;line-height:1.1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cara .na{color:var(--a)} .cara .nb{color:var(--b);text-align:right}
+.barra{display:flex;height:22px;border-radius:999px;overflow:hidden;background:var(--line);gap:3px}
+.barra div{transition:width 600ms cubic-bezier(.2,.8,.2,1);min-width:6px}
+.barra-a{background:var(--a);border-radius:999px 0 0 999px}
+.barra-b{background:var(--b);border-radius:0 999px 999px 0}
+.estado{font-size:17px;font-weight:600;margin:10px 0 18px}
+
+.jugs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.jug{background:var(--panel);border-radius:14px;padding:14px 14px 12px;border:2px solid transparent;min-width:0}
+.jug-a{--c:var(--a)} .jug-b{--c:var(--b)}
+.jug.lider{border-color:var(--c)}
+.jug .nombre{color:var(--c);font-weight:700;display:flex;gap:6px;align-items:baseline;min-width:0}
+.jug .nombre span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jug .tu{font-size:12px;color:var(--muted);font-weight:400}
+.jug .rec{font-size:clamp(30px,8vw,42px);font-weight:800;letter-spacing:-0.03em;line-height:1.05;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+.jug .rec-l{font-size:13px;color:var(--muted);margin-bottom:10px}
+.jug dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:14px}
+.jug dt{color:var(--muted)}
+.jug dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+
+h2{font-size:18px;font-weight:700;margin:26px 0 8px;letter-spacing:-0.01em}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:10px 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.hist .p{width:10px;height:10px;border-radius:50%}
+.hist .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist .pts{font-weight:700;font-variant-numeric:tabular-nums}
+.hist .f{color:var(--muted);font-size:13px;min-width:88px;text-align:right}
+.vacio{color:var(--muted);font-size:14px;margin:6px 0}
+.reps{list-style:none;margin:0;padding:0}
+.reps button{display:grid;grid-template-columns:10px 1fr auto auto;gap:2px 10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;font-size:15px}
+.reps .p{width:10px;height:10px;border-radius:50%}
+.reps .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reps .pts{font-weight:700;font-variant-numeric:tabular-nums}
+.reps .f{color:var(--muted);font-size:13px;min-width:88px;text-align:right}
+.reps .nt{grid-column:2 / -1;color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Visor de repeticiones */
+.visor{position:fixed;top:0;left:0;right:0;bottom:0;z-index:25;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));animation:entra 180ms ease-out}
+.visor-in{max-width:440px;margin:0 auto}
+.visor .panel-top{align-items:flex-start;margin-bottom:12px}
+.vis-sub{margin:2px 0 0;color:var(--muted);font-size:14px}
+.vis-nota{background:var(--panel);border-radius:12px;padding:10px 12px;margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.vis-acc{display:flex;gap:18px;font-size:14px;margin:0 0 12px}
+.vis-tab{width:100%;max-width:440px;max-width:max(240px, min(440px, calc(100vh - 320px)));margin:0 auto}
+.vis-info{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:8px;font-variant-numeric:tabular-nums}
+.vis-rango{display:block;width:100%;margin:14px 0 8px;accent-color:var(--ink);height:28px}
+.vis-ctrl{display:flex;justify-content:center;align-items:center;gap:10px}
+.ico:disabled{opacity:.4;cursor:default}
+.ico.grande{width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--bg)}
+.ico.vel{font-weight:800;font-size:15px}
+
+/* Selector de jugadora */
+.selector{position:fixed;top:0;left:0;right:0;bottom:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:24px}
+.selector-in{width:100%;max-width:380px;text-align:center}
+.selector h2{font-size:30px;font-weight:800;margin:0 0 6px;letter-spacing:-0.02em}
+.selector p{color:var(--muted);margin:0 0 22px}
+.elige{display:block;width:100%;border:0;border-radius:14px;padding:18px;font-size:22px;font-weight:800;color:#fff;margin-bottom:12px}
+.elige-a{background:var(--a)} .elige-b{background:var(--b)}
+
+@media (prefers-reduced-motion: reduce){
+  .ficha{transition:none}
+  .ficha.nueva .ficha-in,.ficha.pop .ficha-in{animation:none}
+  .barra div{transition:none}
+  .panel,.visor,.modal-in{animation:none}
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="aviso" id="aviso" role="status" hidden></div>
+  <section class="juego" aria-label="Partida">
+    <div class="partida">
+      <div class="dato"><span>Puntos</span><strong id="puntos">0</strong></div>
+      <div class="dato"><span>Tu récord</span><strong id="miRecord">0</strong></div>
+      <div class="iconos">
+        <button class="ico" id="nueva" aria-label="Rendirse y empezar otra" title="Rendirse y empezar otra"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></button>
+        <button class="ico" id="abrirComp" aria-label="Competición" title="Competición"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M16 5h3v1.5A3.5 3.5 0 0 1 15.5 10M8 5H5v1.5A3.5 3.5 0 0 0 8.5 10"/><path d="M12 13v4M8 20h8M10 17h4v3h-4z"/></svg></button>
+      </div>
+    </div>
+    <div class="tablero" id="tablero">
+      <div class="celdas" id="celdas"></div>
+      <div class="fichas" id="fichas"></div>
+    </div>
+  </section>
+</main>
+
+<div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Competición" hidden>
+  <div class="panel-in">
+    <div class="panel-top">
+      <h2>Competición</h2>
+      <button class="ico" id="cerrarComp" aria-label="Volver al juego" title="Volver al juego"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="duelo">
+      <div class="cara"><b class="na" id="nomA"></b><b class="nb" id="nomB"></b></div>
+      <div class="barra" aria-hidden="true"><div class="barra-a" id="barraA" style="width:50%"></div><div class="barra-b" id="barraB" style="width:50%"></div></div>
+      <p class="estado" id="estado">Cargando clasificación…</p>
+
+      <div class="jugs">
+        <div class="jug jug-a" id="card-a">
+          <div class="nombre"><span id="cn-a"></span><span class="tu" id="tu-a" hidden>tú</span></div>
+          <div class="rec" id="rec-a">0</div>
+          <div class="rec-l">Récord</div>
+          <dl>
+            <dt>Partidas</dt><dd id="par-a">0</dd>
+            <dt>Media</dt><dd id="med-a">—</dd>
+            <dt>Mejor ficha</dt><dd id="mej-a">—</dd>
+          </dl>
+        </div>
+        <div class="jug jug-b" id="card-b">
+          <div class="nombre"><span id="cn-b"></span><span class="tu" id="tu-b" hidden>tú</span></div>
+          <div class="rec" id="rec-b">0</div>
+          <div class="rec-l">Récord</div>
+          <dl>
+            <dt>Partidas</dt><dd id="par-b">0</dd>
+            <dt>Media</dt><dd id="med-b">—</dd>
+            <dt>Mejor ficha</dt><dd id="mej-b">—</dd>
+          </dl>
+        </div>
+      </div>
+
+      <h2>Últimas partidas</h2>
+      <ol class="hist" id="hist"></ol>
+      <p class="vacio" id="histVacio">Cuando termine la primera partida aparecerá aquí.</p>
+
+      <h2>Repeticiones guardadas</h2>
+      <ul class="reps" id="reps"></ul>
+      <p class="vacio" id="repsVacio">Aún no hay repeticiones guardadas. Al terminar una partida puedes guardar la suya.</p>
+    </div>
+    <p class="yo" id="yoBox" hidden>Juegas como <button class="link" id="cambiar"><span id="yoNombre"></span></button></p>
+  </div>
+</div>
+
+<div class="modal" id="fin" role="dialog" aria-modal="true" aria-labelledby="finTitulo" hidden>
+  <div class="modal-in">
+    <p class="modal-titulo" id="finTitulo">Partida terminada</p>
+    <p class="modal-texto" id="finTexto"></p>
+    <div class="rep-box" id="finRep">
+      <div class="rep-fila"><span class="lbl">¿Guardar la repetición?</span><button class="link" id="finVer">Verla</button></div>
+      <div id="finGuardarBox">
+        <textarea id="finNota" rows="2" maxlength="280" placeholder="Nota (opcional)" aria-label="Nota de la repetición"></textarea>
+        <button class="btn sec" id="finGuardar">Guardar repetición</button>
+        <p class="ayuda-rep">Si no la guardas, se descarta al empezar otra partida.</p>
+      </div>
+      <p class="ok" id="finGuardada" hidden>Repetición guardada.</p>
+      <p class="err" id="finError" hidden></p>
+    </div>
+    <button class="btn" id="finNueva">Nueva partida</button>
+  </div>
+</div>
+
+<div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Repetición" hidden>
+  <div class="visor-in">
+    <div class="panel-top">
+      <div><h2 id="visTitulo">Repetición</h2><p class="vis-sub" id="visSub"></p></div>
+      <button class="ico" id="visCerrar" aria-label="Cerrar repetición" title="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p class="vis-nota" id="visNota" hidden></p>
+    <p class="vis-acc" id="visAcc" hidden><button class="link" id="visEditar">Editar nota</button><button class="link" id="visBorrar">Borrar repetición</button></p>
+    <div class="vis-tab">
+      <div class="vis-info"><span id="visJugada">Jugada 0 de 0</span><span id="visPuntos">0 puntos</span></div>
+      <div class="tablero" id="repTablero"><div class="celdas"></div><div class="fichas"></div></div>
+      <input class="vis-rango" type="range" id="visRango" min="0" max="0" value="0" step="1" aria-label="Ir a la jugada">
+      <div class="vis-ctrl">
+        <button class="ico" id="visInicio" aria-label="Ir al principio" title="Principio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14"/><path d="M18 6l-8 6 8 6z"/></svg></button>
+        <button class="ico" id="visAtras" aria-label="Jugada anterior" title="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="ico grande" id="visPlay" aria-label="Reproducir" title="Reproducir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="icPlay"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="icPausa" style="display:none"><path d="M8 5v14M16 5v14"/></svg></button>
+        <button class="ico" id="visAdelante" aria-label="Jugada siguiente" title="Siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="ico vel" id="visVel" aria-label="Velocidad" title="Velocidad">x1</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="selector" id="selector" hidden>
+  <div class="selector-in">
+    <h2>¿Quién eres?</h2>
+    <p>Este dispositivo lo recordará. Puedes cambiarlo cuando quieras.</p>
+    <button class="elige elige-a" data-id="a" id="elA"></button>
+    <button class="elige elige-b" data-id="b" id="elB"></button>
+  </div>
+</div>
+
+<script type="module">
+/* ==================== CONFIGURACIÓN ====================
+   1) Pega aquí la configuración web de tu proyecto Firebase.
+      Si la dejas vacía, la web funciona en "modo local"
+      (solo este navegador, sin sincronizar).
+   2) Cambia los nombres de las dos jugadoras.            */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBblCFPcqIFy1qDAdkZqlJJ51lRHAcqzqs",
+  authDomain: "project-4030265357574816914.firebaseapp.com",
+  projectId: "project-4030265357574816914",
+  storageBucket: "project-4030265357574816914.firebasestorage.app",
+  messagingSenderId: "601118477094",
+  appId: "1:601118477094:web:7dbf06cb17d0973dce4fe7"
+};
+const JUGADORAS = { a: "Jana", b: "Èlia" };
+const SALA = "principal";          // cámbialo para empezar una clasificación nueva desde cero
+const FB_VERSION = "10.12.2";      // versión del SDK de Firebase (CDN oficial gstatic)
+/* ======================================================= */
+
+const N = 4;
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("es-ES");
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+};
+const K = {
+  yo: `d2048:${SALA}:yo`, estado: `d2048:${SALA}:estado`,
+  pend: `d2048:${SALA}:pendientes`, local: `d2048:${SALA}:local`, reps: `d2048:${SALA}:repeticiones`
+};
+const nuevoId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const conTiempo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("tiempo agotado")), ms))]);
+
+let yo = LS.get(K.yo, null); if (!JUGADORAS[yo]) yo = null;
+let estado = null;
+let datos = { a: null, b: null };
+let backend = null;
+let avisoBase = "", avisoPend = "";
+
+/* ---------------- Backends ---------------- */
+// Pide la contraseña si no hay sesión: la clasificación solo se puede leer habiendo entrado.
+function entrar(au, auth){
+  return new Promise(ok => {
+    let box = null;
+    au.onAuthStateChanged(auth, u => {
+      if (u) { if (box) box.remove(); return ok(); }
+      if (box) return;
+      box = document.createElement("div");
+      box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#14161b;color:#fff;display:flex;align-items:center;justify-content:center;font:16px/1.4 system-ui,sans-serif";
+      box.innerHTML = '<form style="width:280px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;gap:10px"><button type="button" data-u="jana">Jana</button><button type="button" data-u="elia">Èlia</button></div><input type="text" name="username" autocomplete="username" autocapitalize="none" placeholder="Usuario" aria-label="Usuario"><input type="password" name="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña"><button type="submit">Entrar</button><div role="alert" style="min-height:22px;color:#ff9b9b;font-size:14px"></div></form>';
+      const css = "padding:12px;border-radius:8px;border:1px solid #444a57;background:#20242c;color:#fff;font:inherit;box-sizing:border-box;margin:0;";
+      const usr = box.querySelector("[name=username]"), inp = box.querySelector("[type=password]"), err = box.querySelector("[role=alert]"), us = [...box.querySelectorAll("[data-u]")];
+      us.forEach(b => { b.style.cssText = css + "flex:1;cursor:pointer"; b.onclick = () => { usr.value = b.dataset.u; us.forEach(x => x.style.borderColor = x === b ? "#7fb2ff" : "#444a57"); inp.focus(); }; });
+      usr.style.cssText = inp.style.cssText = css + "width:100%";
+      box.querySelector("[type=submit]").style.cssText = css + "background:#2f6fde;border-color:#2f6fde;cursor:pointer;width:100%";
+      box.addEventListener("keydown", e => e.stopPropagation());
+      box.querySelector("form").onsubmit = async e => {
+        e.preventDefault();
+        const who = usr.value.trim().toLowerCase();
+        if (!who) { err.textContent = "Elige quién eres"; return; }
+        err.textContent = "";
+        try { await au.signInWithEmailAndPassword(auth, who + "@nostre.app", inp.value); }
+        catch(x) { err.textContent = x.code === "auth/network-request-failed" ? "Sin conexión" : x.code === "auth/too-many-requests" ? "Demasiados intentos, espera un poco" : "Contraseña incorrecta"; inp.select(); }
+      };
+      document.body.appendChild(box);
+    });
+  });
+}
+async function crearBackendFirebase(){
+  const base = `https://www.gstatic.com/firebasejs/${FB_VERSION}`;
+  const { initializeApp } = await import(`${base}/firebase-app.js`);
+  const fs = await import(`${base}/firebase-firestore.js`);
+  const app = initializeApp(FIREBASE_CONFIG);
+  const au = await import(`${base}/firebase-auth.js`);
+  await entrar(au, au.getAuth(app));
+  const db = fs.getFirestore(app);
+  const refJug = id => fs.doc(db, "duelos", SALA, "jugadoras", id);
+  const colPart = fs.collection(db, "duelos", SALA, "partidas");
+  const colRep = fs.collection(db, "duelos", SALA, "repeticiones");   // datos ligeros para la lista
+  const colMov = fs.collection(db, "duelos", SALA, "jugadas");        // movimientos, se cargan al abrir
+  return {
+    suscribir(onJug, onHist, onError){
+      for (const id of ["a","b"]) fs.onSnapshot(refJug(id), s => onJug(id, s.exists() ? s.data() : null), onError);
+      fs.onSnapshot(fs.query(colPart, fs.orderBy("ts","desc"), fs.limit(12)), s => onHist(s.docs.map(d => d.data())), onError);
+    },
+    suscribirReps(cb, onError){
+      fs.onSnapshot(fs.query(colRep, fs.orderBy("ts","desc"), fs.limit(60)), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+    },
+    async registrar(p){
+      const rj = refJug(p.jugadora), rp = fs.doc(colPart, p.gid);
+      await fs.runTransaction(db, async tx => {
+        const sp = await tx.get(rp);
+        if (sp.exists()) return;                 // ya registrada: no duplicar
+        const sj = await tx.get(rj);
+        const d = sj.exists() ? sj.data() : {};
+        tx.set(rp, { jugadora:p.jugadora, puntos:p.puntos, mejorFicha:p.mejorFicha, ts:p.ts });
+        tx.set(rj, {
+          record: Math.max(d.record || 0, p.puntos),
+          partidas: (d.partidas || 0) + 1,
+          total: (d.total || 0) + p.puntos,
+          mejorFicha: Math.max(d.mejorFicha || 0, p.mejorFicha),
+          actualizado: p.ts
+        });
+      });
+    },
+    async guardarRep(r){
+      const b = fs.writeBatch(db);
+      b.set(fs.doc(colMov, r.gid), { inicial: r.inicial, jugadas: r.jugadas });
+      b.set(fs.doc(colRep, r.gid), { jugadora: r.jugadora, puntos: r.puntos, mejorFicha: r.mejorFicha, ts: r.ts, nota: r.nota, movs: r.movs });
+      await b.commit();
+    },
+    async cargarJugadas(gid){
+      const s = await fs.getDoc(fs.doc(colMov, gid));
+      return s.exists() ? s.data() : null;
+    },
+    async editarNota(gid, nota){ await fs.updateDoc(fs.doc(colRep, gid), { nota }); },
+    async borrarRep(gid){
+      const b = fs.writeBatch(db);
+      b.delete(fs.doc(colRep, gid)); b.delete(fs.doc(colMov, gid));
+      await b.commit();
+    }
+  };
+}
+
+function crearBackendLocal(){
+  let subs = null, subsR = null;
+  const leer = () => LS.get(K.local, { jug:{}, hist:[] });
+  const leerR = () => LS.get(K.reps, { metas:[], mov:{} });
+  const escribirR = d => localStorage.setItem(K.reps, JSON.stringify(d));   // lanza error si no cabe
+  const emitir = () => {
+    if (!subs) return;
+    const d = leer();
+    for (const id of ["a","b"]) subs.onJug(id, d.jug[id] || null);
+    subs.onHist(d.hist.slice(0, 12));
+  };
+  const emitirR = () => { if (subsR) subsR(leerR().metas.slice().sort((x, y) => y.ts - x.ts)); };
+  window.addEventListener("storage", e => { if (e.key === K.local) emitir(); if (e.key === K.reps) emitirR(); });
+  return {
+    suscribir(onJug, onHist){ subs = { onJug, onHist }; emitir(); },
+    suscribirReps(cb){ subsR = cb; emitirR(); },
+    async registrar(p){
+      const d = leer();
+      if (d.hist.some(h => h.gid === p.gid)) return;
+      const j = d.jug[p.jugadora] || {};
+      d.jug[p.jugadora] = {
+        record: Math.max(j.record || 0, p.puntos), partidas: (j.partidas || 0) + 1,
+        total: (j.total || 0) + p.puntos, mejorFicha: Math.max(j.mejorFicha || 0, p.mejorFicha), actualizado: p.ts
+      };
+      d.hist.unshift({ ...p }); d.hist = d.hist.slice(0, 50);
+      LS.set(K.local, d); emitir();
+    },
+    async guardarRep(r){
+      const d = leerR();
+      d.metas = d.metas.filter(m => m.id !== r.gid);
+      d.metas.push({ id: r.gid, jugadora: r.jugadora, puntos: r.puntos, mejorFicha: r.mejorFicha, ts: r.ts, nota: r.nota, movs: r.movs });
+      d.mov[r.gid] = { inicial: r.inicial, jugadas: r.jugadas };
+      escribirR(d); emitirR();
+    },
+    async cargarJugadas(gid){ return leerR().mov[gid] || null; },
+    async editarNota(gid, nota){ const d = leerR(); const m = d.metas.find(x => x.id === gid); if (m) m.nota = nota; escribirR(d); emitirR(); },
+    async borrarRep(gid){ const d = leerR(); d.metas = d.metas.filter(x => x.id !== gid); delete d.mov[gid]; escribirR(d); emitirR(); }
+  };
+}
+
+/* ---------------- Registro con cola de pendientes ---------------- */
+let enviando = false;
+async function enviarPendientes(){
+  if (enviando || !backend) return;
+  enviando = true;
+  try{
+    for (const p of LS.get(K.pend, [])){
+      try{
+        await backend.registrar(p);
+        LS.set(K.pend, LS.get(K.pend, []).filter(x => x.gid !== p.gid));
+      }catch(e){
+        console.warn("Error registrando partida", e);
+        avisoPend = "No se ha podido guardar una partida en la clasificación. Se reintentará automáticamente al recuperar la conexión.";
+        pintarAviso();
+        return;
+      }
+    }
+    avisoPend = ""; pintarAviso();
+  } finally { enviando = false; }
+}
+
+function registrarPartida(){
+  if (estado.registrada) return;
+  estado.registrada = true; guardar();
+  if (estado.puntos <= 0 || !yo) return;
+  const p = { gid: estado.gid, jugadora: yo, puntos: estado.puntos, mejorFicha: maxDe(estado.fichas), ts: Date.now() };
+  const pend = LS.get(K.pend, []); pend.push(p); LS.set(K.pend, pend);
+  enviarPendientes();
+}
+
+function pintarAviso(){
+  const t = [avisoBase, avisoPend].filter(Boolean).join(" ");
+  $("aviso").textContent = t; $("aviso").hidden = !t;
+}
+
+/* ---------------- Motor del juego ----------------
+   Repetición: "inicial" = 2 fichas; "jugadas" = por cada movimiento
+   3 caracteres: dirección (l/r/u/d) + casilla (0-f) + valor (2/4).        */
+const DIR_COD = { izq:"l", der:"r", arr:"u", aba:"d" };
+const COD_DIR = { l:"izq", r:"der", u:"arr", d:"aba" };
+const codFicha = t => (t.r*N + t.c).toString(16) + (t.v === 4 ? "4" : "2");
+const decFicha = (s, i) => { const p = parseInt(s[i], 16); return { r: Math.floor(p/N), c: p%N, v: s[i+1] === "4" ? 4 : 2 }; };
+const copiar = f => f.map(({id,r,c,v}) => ({id,r,c,v}));
+const maxDe = f => f.reduce((m,t) => Math.max(m,t.v), 0);
+
+function deslizar(fichas, dir){
+  fichas.forEach(t => t.fusion = false);
+  const g = Array.from({length:N}, () => Array(N).fill(null));
+  fichas.forEach(t => g[t.r][t.c] = t);
+  let movido = false, ganado = 0; const eliminadas = [];
+  for (let i = 0; i < N; i++){
+    const coords = [];
+    for (let j = 0; j < N; j++){
+      coords.push(dir === "izq" ? [i,j] : dir === "der" ? [i,N-1-j] : dir === "arr" ? [j,i] : [N-1-j,i]);
+    }
+    let pos = 0, ult = null;
+    for (const [r,c] of coords){
+      const t = g[r][c]; if (!t) continue;
+      if (ult && ult.v === t.v && !ult.fusion){
+        t.r = ult.r; t.c = ult.c;
+        ult.v *= 2; ult.fusion = true; ganado += ult.v;
+        eliminadas.push(t); movido = true;
+      } else {
+        const [nr,nc] = coords[pos++];
+        if (t.r !== nr || t.c !== nc) movido = true;
+        t.r = nr; t.c = nc; ult = t;
+      }
+    }
+  }
+  return { fichas: fichas.filter(t => !eliminadas.includes(t)), eliminadas, movido, ganado };
+}
+
+function hayMovimientos(fichas){
+  if (fichas.length < N*N) return true;
+  const g = Array.from({length:N}, () => Array(N).fill(0));
+  fichas.forEach(t => g[t.r][t.c] = t.v);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++){
+    if (c < N-1 && g[r][c] === g[r][c+1]) return true;
+    if (r < N-1 && g[r][c] === g[r+1][c]) return true;
+  }
+  return false;
+}
+
+/* ---------------- Vista de un tablero (juego o repetición) ---------------- */
+const posicion = t => `translate(calc(${t.c} * (100% + var(--gap))), calc(${t.r} * (100% + var(--gap))))`;
+function ponerValor(el, t){
+  el.dataset.v = t.v > 16384 ? "max" : t.v;
+  el.dataset.d = Math.min(String(t.v).length, 5);
+  el.firstChild.textContent = t.v;
+}
+function crearVista(tabEl){
+  const capa = tabEl.querySelector(".fichas");
+  const celdas = tabEl.querySelector(".celdas");
+  for (let i = 0; i < N*N; i++) celdas.appendChild(document.createElement("div"));
+  const els = new Map();
+  const vista = {
+    tab: tabEl, dur: 110,
+    medir(){
+      const w = tabEl.clientWidth; if (!w) return;
+      const gap = parseFloat(getComputedStyle(tabEl).getPropertyValue("--gap")) || 12;
+      tabEl.style.setProperty("--celda", ((w - 5*gap) / N) + "px");
+    },
+    fijarDuracion(ms){ vista.dur = ms; tabEl.style.setProperty("--dur", ms + "ms"); },
+    limpiar(){ for (const el of els.values()) el.remove(); els.clear(); },
+    pintar(fichas, eliminadas = [], animar = true){
+      const dur = vista.dur;
+      for (const t of eliminadas){
+        const el = els.get(t.id); if (!el) continue;
+        els.delete(t.id);
+        el.style.zIndex = 0;
+        el.style.transform = posicion(t);
+        setTimeout(() => el.remove(), dur + 10);
+      }
+      const vivos = new Set();
+      for (const t of fichas){
+        vivos.add(t.id);
+        let el = els.get(t.id);
+        if (!el){
+          el = document.createElement("div");
+          el.className = "ficha";
+          el.innerHTML = '<div class="ficha-in"></div>';
+          el.style.transform = posicion(t);
+          if (animar) el.classList.add("nueva");
+          capa.appendChild(el); els.set(t.id, el);
+          ponerValor(el, t);
+        }
+        el.style.transform = posicion(t);
+        el.style.zIndex = 1;
+        if (t.fusion && animar){
+          const v = t.v;
+          setTimeout(() => ponerValor(el, { v }), Math.max(0, dur - 10));
+          el.classList.remove("nueva", "pop"); void el.offsetWidth; el.classList.add("pop");
+        } else {
+          ponerValor(el, t);
+        }
+      }
+      for (const [id, el] of els) if (!vivos.has(id)) { el.remove(); els.delete(id); }
+    }
+  };
+  if ("ResizeObserver" in window) new ResizeObserver(() => vista.medir()).observe(tabEl);
+  return vista;
+}
+
+/* ---------------- Partida ---------------- */
+const vista = crearVista($("tablero"));
+
+function guardar(){
+  LS.set(K.estado, { ...estado, fichas: copiar(estado.fichas) });
+}
+function nacer(){
+  const ocup = new Set(estado.fichas.map(t => t.r*N + t.c));
+  const libres = []; for (let i = 0; i < N*N; i++) if (!ocup.has(i)) libres.push(i);
+  if (!libres.length) return null;
+  const i = libres[Math.floor(Math.random()*libres.length)];
+  const t = { id: estado.nextId++, r: Math.floor(i/N), c: i%N, v: Math.random() < 0.9 ? 2 : 4 };
+  estado.fichas.push(t);
+  return t;
+}
+
+function nuevaPartida(){
+  estado = { gid: nuevoId(), fichas: [], puntos: 0, terminada: false, registrada: false, rendida: false,
+             repGuardada: false, nextId: 1, inicial: "", jugadas: "" };
+  vista.limpiar();
+  estado.inicial = codFicha(nacer()) + codFicha(nacer());
+  vista.pintar(estado.fichas, [], true); pintarPuntos(); guardar();
+  $("fin").hidden = true;
+  $("finNota").value = "";
+}
+
+let recordAntes = 0;
+function mover(dir){
+  if (!yo || estado.terminada) return;
+  const res = deslizar(estado.fichas, dir);
+  if (!res.movido) return;
+  estado.fichas = res.fichas;
+  estado.puntos += res.ganado;
+  const t = nacer();
+  if (estado.inicial && typeof estado.jugadas === "string") estado.jugadas += DIR_COD[dir] + codFicha(t);
+  vista.pintar(estado.fichas, res.eliminadas, true);
+  pintarPuntos();
+  if (!hayMovimientos(estado.fichas)) terminar(false);
+  else guardar();
+}
+
+function terminar(rendida){
+  recordAntes = stats(yo).record;
+  estado.terminada = true;
+  estado.rendida = rendida;
+  estado.fin = Date.now();
+  registrarPartida();
+  guardar();
+  setTimeout(mostrarFin, rendida ? 0 : 300);
+}
+
+function tieneRepeticion(){ return !!(estado.inicial && typeof estado.jugadas === "string" && estado.puntos > 0); }
+
+function mostrarFin(){
+  $("finTitulo").textContent = estado.rendida ? "Te has rendido" : "Partida terminada";
+  const nuevoRec = estado.puntos > recordAntes && estado.puntos > 0;
+  $("finTexto").textContent = `${fmt(estado.puntos)} puntos, mejor ficha ${maxDe(estado.fichas)}.` + (nuevoRec ? " Nuevo récord personal." : "");
+  $("finRep").hidden = !tieneRepeticion();
+  pintarFinRep();
+  $("fin").hidden = false;
+  $("finNueva").focus();
+}
+function pintarFinRep(){
+  $("finGuardarBox").hidden = !!estado.repGuardada;
+  $("finGuardada").hidden = !estado.repGuardada;
+  $("finError").hidden = true;
+}
+
+$("finNueva").addEventListener("click", nuevaPartida);
+$("finVer").addEventListener("click", () => abrirVisor({
+  gid: estado.gid, jugadora: yo, puntos: estado.puntos, ts: estado.fin || Date.now(),
+  nota: "", inicial: estado.inicial, jugadas: estado.jugadas, guardada: false
+}));
+$("finGuardar").addEventListener("click", async () => {
+  const b = $("finGuardar");
+  b.disabled = true; b.textContent = "Guardando…"; $("finError").hidden = true;
+  const r = {
+    gid: estado.gid, jugadora: yo, puntos: estado.puntos, mejorFicha: maxDe(estado.fichas),
+    ts: estado.fin || Date.now(), nota: $("finNota").value.trim().slice(0, 280),
+    movs: estado.jugadas.length / 3, inicial: estado.inicial, jugadas: estado.jugadas
+  };
+  try{
+    await conTiempo(backend.guardarRep(r), 15000);
+    estado.repGuardada = true; guardar(); pintarFinRep();
+  }catch(e){
+    console.error(e);
+    $("finError").textContent = "No se ha podido guardar. Revisa la conexión y vuelve a intentarlo.";
+    $("finError").hidden = false;
+  }finally{
+    b.disabled = false; b.textContent = "Guardar repetición";
+  }
+});
+
+function pintarPuntos(){
+  $("puntos").textContent = fmt(estado.puntos);
+  $("miRecord").textContent = yo ? fmt(stats(yo).record) : "0";
+}
+
+/* ---------------- Visor de repeticiones ---------------- */
+const vVista = crearVista($("repTablero"));
+const VEL = { 1: 380, 2: 190, 4: 95 };
+const vis = { meta: null, movs: [], estados: [], k: 0, play: false, vel: 1, timer: null };
+
+function decodificar(inicial, jugadas){
+  let nextId = 1, puntos = 0, fichas = [];
+  for (let i = 0; i + 1 < inicial.length; i += 2) fichas.push({ id: nextId++, ...decFicha(inicial, i) });
+  const movs = [], estados = [{ fichas: copiar(fichas), puntos: 0 }];
+  for (let i = 0; i + 2 < jugadas.length; i += 3){
+    const dir = COD_DIR[jugadas[i]]; if (!dir) break;
+    const m = { dir, ...decFicha(jugadas, i + 1) };
+    const res = deslizar(fichas, dir);
+    fichas = res.fichas; puntos += res.ganado;
+    fichas.push({ id: nextId++, r: m.r, c: m.c, v: m.v });
+    movs.push(m);
+    estados.push({ fichas: copiar(fichas), puntos });
+  }
+  return { movs, estados };
+}
+
+function controlesVisor(activos){
+  for (const id of ["visInicio","visAtras","visPlay","visAdelante","visVel","visRango"]) $(id).disabled = !activos;
+}
+function infoVisor(){
+  const tot = vis.movs.length;
+  $("visJugada").textContent = `Jugada ${fmt(vis.k)} de ${fmt(tot)}`;
+  $("visPuntos").textContent = `${fmt(vis.estados[vis.k] ? vis.estados[vis.k].puntos : 0)} puntos`;
+  $("visRango").value = vis.k;
+  $("icPlay").style.display = vis.play ? "none" : ""; $("icPausa").style.display = vis.play ? "" : "none";
+  $("visPlay").setAttribute("aria-label", vis.play ? "Pausar" : "Reproducir");
+}
+function pintarMetaVisor(){
+  const m = vis.meta;
+  $("visTitulo").textContent = `Repetición de ${JUGADORAS[m.jugadora] || "?"}`;
+  $("visSub").textContent = `${fmt(m.puntos)} puntos, ${fechaCorta(m.ts)}` + (m.guardada ? "" : ". Sin guardar");
+  $("visNota").textContent = m.nota || "";
+  $("visNota").hidden = !m.nota;
+  $("visAcc").hidden = !(m.guardada && m.jugadora === yo);
+  $("visEditar").textContent = m.nota ? "Editar nota" : "Añadir nota";
+}
+
+async function abrirVisor(meta){
+  pausar();
+  vis.meta = meta; vis.movs = []; vis.estados = []; vis.k = 0;
+  pintarMetaVisor();
+  $("visor").hidden = false;
+  vVista.medir(); vVista.limpiar();
+  controlesVisor(false);
+  $("visJugada").textContent = "Cargando…"; $("visPuntos").textContent = "";
+  let d = meta.inicial ? { inicial: meta.inicial, jugadas: meta.jugadas } : null;
+  if (!d){
+    try { d = await conTiempo(backend.cargarJugadas(meta.gid), 15000); }
+    catch(e){ console.error(e); }
+  }
+  if (vis.meta !== meta) return;
+  if (!d || !d.inicial){ $("visJugada").textContent = "No se ha podido cargar la repetición."; return; }
+  const r = decodificar(d.inicial, d.jugadas || "");
+  vis.movs = r.movs; vis.estados = r.estados;
+  $("visRango").max = vis.movs.length;
+  controlesVisor(true);
+  ir(0);
+  $("visPlay").focus();
+}
+function cerrarVisor(){ pausar(); $("visor").hidden = true; vis.meta = null; }
+
+function ir(k){
+  vis.k = Math.max(0, Math.min(k, vis.movs.length));
+  vVista.limpiar();
+  vVista.pintar(copiar(vis.estados[vis.k].fichas), [], false);
+  infoVisor();
+}
+function avanzar(){
+  if (vis.k >= vis.movs.length) return false;
+  const res = deslizar(copiar(vis.estados[vis.k].fichas), vis.movs[vis.k].dir);
+  const sig = vis.estados[vis.k + 1].fichas;
+  vVista.pintar(res.fichas.concat([{ ...sig[sig.length - 1] }]), res.eliminadas, true);
+  vis.k++;
+  infoVisor();
+  return true;
+}
+function tic(){
+  if (!vis.play) return;
+  if (!avanzar()){ pausar(); return; }
+  vis.timer = setTimeout(tic, VEL[vis.vel]);
+}
+function reproducir(){
+  if (!vis.movs.length) return;
+  if (vis.k >= vis.movs.length) ir(0);
+  vis.play = true; infoVisor();
+  clearTimeout(vis.timer); vis.timer = setTimeout(tic, 120);
+}
+function pausar(){ vis.play = false; clearTimeout(vis.timer); if (vis.estados.length) infoVisor(); }
+function aplicarVelocidad(){
+  $("visVel").textContent = "x" + vis.vel;
+  vVista.fijarDuracion(Math.min(110, Math.round(VEL[vis.vel] * 0.6)));
+}
+
+$("visCerrar").addEventListener("click", cerrarVisor);
+$("visPlay").addEventListener("click", () => vis.play ? pausar() : reproducir());
+$("visInicio").addEventListener("click", () => { pausar(); ir(0); });
+$("visAtras").addEventListener("click", () => { pausar(); ir(vis.k - 1); });
+$("visAdelante").addEventListener("click", () => { pausar(); avanzar(); });
+$("visVel").addEventListener("click", () => { vis.vel = vis.vel === 1 ? 2 : vis.vel === 2 ? 4 : 1; aplicarVelocidad(); });
+$("visRango").addEventListener("input", e => ir(parseInt(e.target.value, 10) || 0));
+$("visEditar").addEventListener("click", async () => {
+  const m = vis.meta; if (!m) return;
+  const nota = prompt("Nota de la repetición", m.nota || "");
+  if (nota === null) return;
+  try { await conTiempo(backend.editarNota(m.gid, nota.trim().slice(0, 280)), 15000); m.nota = nota.trim().slice(0, 280); pintarMetaVisor(); }
+  catch(e){ console.error(e); alert("No se ha podido guardar la nota. Revisa la conexión."); }
+});
+$("visBorrar").addEventListener("click", async () => {
+  const m = vis.meta; if (!m) return;
+  if (!confirm("¿Borrar esta repetición? No se puede deshacer.")) return;
+  try { await conTiempo(backend.borrarRep(m.gid), 15000); cerrarVisor(); }
+  catch(e){ console.error(e); alert("No se ha podido borrar. Revisa la conexión."); }
+});
+aplicarVelocidad();
+
+/* ---------------- Clasificación ---------------- */
+function stats(id){
+  const d = datos[id] || {}; const p = d.partidas || 0;
+  return { record: d.record || 0, partidas: p, media: p ? (d.total || 0) / p : 0, mejor: d.mejorFicha || 0 };
+}
+
+function pintarDuelo(){
+  const A = stats("a"), B = stats("b");
+  for (const [id, s] of [["a",A],["b",B]]){
+    $(`rec-${id}`).textContent = fmt(s.record);
+    $(`par-${id}`).textContent = fmt(s.partidas);
+    $(`med-${id}`).textContent = s.partidas ? fmt(s.media) : "—";
+    $(`mej-${id}`).textContent = s.mejor ? s.mejor : "—";
+    $(`tu-${id}`).hidden = yo !== id;
+  }
+  const tot = A.record + B.record;
+  const pa = tot ? A.record / tot * 100 : 50;
+  $("barraA").style.width = pa + "%";
+  $("barraB").style.width = (100 - pa) + "%";
+  $("card-a").classList.toggle("lider", A.record > B.record);
+  $("card-b").classList.toggle("lider", B.record > A.record);
+  let txt;
+  if (!tot) txt = "Aún no hay partidas registradas.";
+  else if (A.record === B.record) txt = `Empate a ${fmt(A.record)} puntos.`;
+  else {
+    const lid = A.record > B.record ? "a" : "b";
+    txt = `Va ganando ${JUGADORAS[lid]} por ${fmt(Math.abs(A.record - B.record))} puntos.`;
+  }
+  $("estado").textContent = txt;
+  pintarPuntos();
+}
+
+function fechaCorta(ts){
+  const d = new Date(ts), hoy = new Date();
+  const hora = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const mismoDia = (x, y) => x.toDateString() === y.toDateString();
+  const ayer = new Date(hoy); ayer.setDate(hoy.getDate() - 1);
+  if (mismoDia(d, hoy)) return `hoy, ${hora}`;
+  if (mismoDia(d, ayer)) return `ayer, ${hora}`;
+  return d.toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+}
+
+function celdasFila(jugadora, puntos, ts){
+  const p = document.createElement("span"); p.className = "p"; p.style.background = `var(--${jugadora})`;
+  const n = document.createElement("span"); n.className = "n"; n.textContent = JUGADORAS[jugadora];
+  const pts = document.createElement("span"); pts.className = "pts"; pts.textContent = fmt(puntos);
+  const f = document.createElement("span"); f.className = "f"; f.textContent = fechaCorta(ts);
+  return [p, n, pts, f];
+}
+
+function pintarHist(lista){
+  const ol = $("hist"); ol.innerHTML = "";
+  for (const h of lista){
+    if (!JUGADORAS[h.jugadora]) continue;
+    const li = document.createElement("li");
+    li.append(...celdasFila(h.jugadora, h.puntos, h.ts)); ol.appendChild(li);
+  }
+  $("histVacio").hidden = lista.length > 0;
+}
+
+function pintarReps(lista){
+  const ul = $("reps"); ul.innerHTML = "";
+  for (const r of lista){
+    if (!JUGADORAS[r.jugadora]) continue;
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.setAttribute("aria-label", `Ver repetición de ${JUGADORAS[r.jugadora]}, ${fmt(r.puntos)} puntos`);
+    b.append(...celdasFila(r.jugadora, r.puntos, r.ts));
+    if (r.nota){ const nt = document.createElement("span"); nt.className = "nt"; nt.textContent = r.nota; b.appendChild(nt); }
+    b.addEventListener("click", () => abrirVisor({ gid: r.id, jugadora: r.jugadora, puntos: r.puntos, ts: r.ts, nota: r.nota || "", guardada: true }));
+    li.appendChild(b); ul.appendChild(li);
+  }
+  $("repsVacio").hidden = ul.children.length > 0;
+}
+
+/* ---------------- Jugadora ---------------- */
+function pintarYo(){
+  $("yoBox").hidden = !yo;
+  if (yo) $("yoNombre").textContent = JUGADORAS[yo];
+}
+function mostrarSelector(){ $("selector").hidden = false; $("elA").focus(); }
+for (const b of [$("elA"), $("elB")]){
+  b.addEventListener("click", () => {
+    yo = b.dataset.id; LS.set(K.yo, yo);
+    $("selector").hidden = true;
+    pintarYo(); pintarDuelo();
+  });
+}
+$("cambiar").addEventListener("click", () => {
+  if (estado.puntos > 0 && !estado.registrada){
+    if (!confirm(`La partida en curso (${fmt(estado.puntos)} puntos) se registrará para ${JUGADORAS[yo]}. ¿Cambiar de jugadora?`)) return;
+    registrarPartida();
+    nuevaPartida();
+  }
+  $("panel").hidden = true;
+  mostrarSelector();
+});
+
+$("nueva").addEventListener("click", () => {
+  if (estado.terminada){ mostrarFin(); return; }
+  if (estado.puntos > 0){
+    if (!confirm(`¿Te rindes? La partida se registrará con ${fmt(estado.puntos)} puntos.`)) return;
+    terminar(true);
+  } else {
+    nuevaPartida();
+  }
+});
+
+/* ---------------- Panel de competición ---------------- */
+const abrirComp = () => { $("panel").hidden = false; $("cerrarComp").focus(); };
+const cerrarComp = () => { $("panel").hidden = true; $("abrirComp").focus(); };
+$("abrirComp").addEventListener("click", abrirComp);
+$("cerrarComp").addEventListener("click", cerrarComp);
+
+/* ---------------- Controles ---------------- */
+const TECLAS = { ArrowLeft:"izq", ArrowRight:"der", ArrowUp:"arr", ArrowDown:"aba", a:"izq", d:"der", w:"arr", s:"aba", A:"izq", D:"der", W:"arr", S:"aba" };
+document.addEventListener("keydown", e => {
+  if (!$("visor").hidden){
+    const enControl = e.target.tagName === "BUTTON" || e.target.tagName === "INPUT";
+    if (e.key === "Escape") cerrarVisor();
+    else if (e.key === " " && !enControl && vis.movs.length){ e.preventDefault(); vis.play ? pausar() : reproducir(); }
+    else if (e.key === "ArrowRight" && e.target.tagName !== "INPUT" && vis.movs.length){ e.preventDefault(); pausar(); avanzar(); }
+    else if (e.key === "ArrowLeft" && e.target.tagName !== "INPUT" && vis.movs.length){ e.preventDefault(); pausar(); ir(vis.k - 1); }
+    return;
+  }
+  if (e.key === "Escape" && !$("panel").hidden) { cerrarComp(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || !$("selector").hidden || !$("panel").hidden || !$("fin").hidden) return;
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+  const dir = TECLAS[e.key]; if (!dir) return;
+  e.preventDefault(); mover(dir);
+});
+let toque = null;
+const tab = $("tablero");
+tab.addEventListener("touchstart", e => {
+  if (e.touches.length !== 1) { toque = null; return; }
+  toque = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+tab.addEventListener("touchmove", e => { if (toque) e.preventDefault(); }, { passive: false });
+tab.addEventListener("touchend", e => {
+  if (!toque) return;
+  const dx = e.changedTouches[0].clientX - toque.x, dy = e.changedTouches[0].clientY - toque.y;
+  toque = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  mover(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "der" : "izq") : (dy > 0 ? "aba" : "arr"));
+});
+const recolocar = () => { vista.medir(); vVista.medir(); };
+window.addEventListener("resize", recolocar);
+window.addEventListener("orientationchange", () => setTimeout(recolocar, 200));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(recolocar);
+
+/* ---------------- Arranque ---------------- */
+$("nomA").textContent = $("cn-a").textContent = $("elA").textContent = JUGADORAS.a;
+$("nomB").textContent = $("cn-b").textContent = $("elB").textContent = JUGADORAS.b;
+pintarYo();
+
+const guardado = LS.get(K.estado, null);
+vista.medir();
+if (guardado && Array.isArray(guardado.fichas) && guardado.fichas.length){
+  estado = guardado;
+  vista.pintar(estado.fichas, [], false); pintarPuntos();
+  if (estado.terminada) { recordAntes = Infinity; mostrarFin(); }
+} else {
+  nuevaPartida();
+}
+if (!yo) mostrarSelector();
+
+(async () => {
+  if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId){
+    try { backend = await crearBackendFirebase(); }
+    catch(e){
+      console.error(e);
+      avisoBase = "No se ha podido cargar Firebase. Funcionando en modo local: las puntuaciones solo se guardan en este navegador.";
+      backend = crearBackendLocal();
+    }
+  } else {
+    avisoBase = "Modo local: las puntuaciones solo se guardan en este navegador. Añade la configuración de Firebase en index.html para sincronizar entre dispositivos.";
+    backend = crearBackendLocal();
+  }
+  pintarAviso();
+  const errorLectura = err => {
+    console.error(err);
+    avisoBase = "No se puede leer la clasificación. Revisa la configuración de Firebase y las reglas de Firestore.";
+    pintarAviso();
+  };
+  backend.suscribir((id, d) => { datos[id] = d; pintarDuelo(); }, lista => pintarHist(lista), errorLectura);
+  backend.suscribirReps(pintarReps, errorLectura);
+  enviarPendientes();
+  window.addEventListener("online", enviarPendientes);
+  setInterval(() => { if (LS.get(K.pend, []).length) enviarPendientes(); }, 30000);
+})();
+</script>
+</body>
+</html>
